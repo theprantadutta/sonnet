@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import '../../features/auth/presentation/pages/login_page.dart';
 import '../../features/auth/presentation/pages/onboarding_page.dart';
@@ -9,7 +10,11 @@ import '../../features/library/presentation/pages/library_page.dart';
 import '../../features/profile/presentation/pages/profile_page.dart';
 import '../../features/player/presentation/pages/now_playing_page.dart';
 import '../../features/player/presentation/widgets/mini_player.dart';
+import '../../features/playlist/presentation/pages/playlist_detail_page.dart';
+import '../../features/album/presentation/pages/album_detail_page.dart';
+import '../../features/artist/presentation/pages/artist_detail_page.dart';
 import '../constants/app_theme.dart';
+import '../network/spotify_api_service.dart';
 
 /// App router configuration using go_router.
 class AppRouter {
@@ -65,31 +70,43 @@ class AppRouter {
           transitionDuration: const Duration(milliseconds: 300),
         ),
       ),
-      // Playlist detail (placeholder for Phase 9)
+      // Playlist detail
       GoRoute(
         path: '/playlist/:id',
         name: 'playlist',
         builder: (context, state) {
-          final playlistId = state.pathParameters['id'];
-          return _PlaylistPlaceholder(playlistId: playlistId);
+          final playlistId = state.pathParameters['id'] ?? '';
+          final apiService = context.read<SpotifyApiService>();
+          return PlaylistDetailPage(
+            playlistId: playlistId,
+            apiService: apiService,
+          );
         },
       ),
-      // Album detail (placeholder for Phase 9)
+      // Album detail
       GoRoute(
         path: '/album/:id',
         name: 'album',
         builder: (context, state) {
-          final albumId = state.pathParameters['id'];
-          return _AlbumPlaceholder(albumId: albumId);
+          final albumId = state.pathParameters['id'] ?? '';
+          final apiService = context.read<SpotifyApiService>();
+          return AlbumDetailPage(
+            albumId: albumId,
+            apiService: apiService,
+          );
         },
       ),
-      // Artist detail (placeholder for Phase 9)
+      // Artist detail
       GoRoute(
         path: '/artist/:id',
         name: 'artist',
         builder: (context, state) {
-          final artistId = state.pathParameters['id'];
-          return _ArtistPlaceholder(artistId: artistId);
+          final artistId = state.pathParameters['id'] ?? '';
+          final apiService = context.read<SpotifyApiService>();
+          return ArtistDetailPage(
+            artistId: artistId,
+            apiService: apiService,
+          );
         },
       ),
       // Main shell with bottom navigation
@@ -229,102 +246,6 @@ class _MainShellState extends State<MainShell> {
             label: 'Profile',
           ),
         ],
-      ),
-    );
-  }
-}
-
-/// Placeholder for playlist detail page (Phase 9).
-class _PlaylistPlaceholder extends StatelessWidget {
-  const _PlaylistPlaceholder({this.playlistId});
-
-  final String? playlistId;
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Playlist'),
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back),
-          onPressed: () => Navigator.of(context).pop(),
-        ),
-      ),
-      body: Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            const Icon(Icons.playlist_play, size: 64, color: Colors.grey),
-            const SizedBox(height: 16),
-            Text('Playlist: $playlistId'),
-            const SizedBox(height: 8),
-            const Text('Coming soon in Phase 9'),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// Placeholder for album detail page (Phase 9).
-class _AlbumPlaceholder extends StatelessWidget {
-  const _AlbumPlaceholder({this.albumId});
-
-  final String? albumId;
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Album'),
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back),
-          onPressed: () => Navigator.of(context).pop(),
-        ),
-      ),
-      body: Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            const Icon(Icons.album, size: 64, color: Colors.grey),
-            const SizedBox(height: 16),
-            Text('Album: $albumId'),
-            const SizedBox(height: 8),
-            const Text('Coming soon in Phase 9'),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// Placeholder for artist detail page (Phase 9).
-class _ArtistPlaceholder extends StatelessWidget {
-  const _ArtistPlaceholder({this.artistId});
-
-  final String? artistId;
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Artist'),
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back),
-          onPressed: () => Navigator.of(context).pop(),
-        ),
-      ),
-      body: Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            const Icon(Icons.person, size: 64, color: Colors.grey),
-            const SizedBox(height: 16),
-            Text('Artist: $artistId'),
-            const SizedBox(height: 8),
-            const Text('Coming soon in Phase 9'),
-          ],
-        ),
       ),
     );
   }

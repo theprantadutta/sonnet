@@ -193,21 +193,24 @@ class _SonnetAppState extends State<SonnetApp> {
 
   @override
   Widget build(BuildContext context) {
-    return MultiBlocProvider(
-      providers: [
-        BlocProvider<AuthBloc>.value(value: _authBloc),
-        BlocProvider<HomeBloc>.value(value: _homeBloc),
-        BlocProvider<PlayerBloc>.value(value: _playerBloc),
-        BlocProvider<SearchBloc>.value(value: _searchBloc),
-        BlocProvider<LibraryBloc>.value(value: _libraryBloc),
-      ],
-      child: MaterialApp.router(
-        title: 'Sonnet',
-        debugShowCheckedModeBanner: false,
-        theme: AppTheme.lightTheme,
-        darkTheme: AppTheme.darkTheme,
-        themeMode: ThemeMode.dark, // Default to dark theme
-        routerConfig: AppRouter.router,
+    return RepositoryProvider<SpotifyApiService>.value(
+      value: _spotifyApiService,
+      child: MultiBlocProvider(
+        providers: [
+          BlocProvider<AuthBloc>.value(value: _authBloc),
+          BlocProvider<HomeBloc>.value(value: _homeBloc),
+          BlocProvider<PlayerBloc>.value(value: _playerBloc),
+          BlocProvider<SearchBloc>.value(value: _searchBloc),
+          BlocProvider<LibraryBloc>.value(value: _libraryBloc),
+        ],
+        child: MaterialApp.router(
+          title: 'Sonnet',
+          debugShowCheckedModeBanner: false,
+          theme: AppTheme.lightTheme,
+          darkTheme: AppTheme.darkTheme,
+          themeMode: ThemeMode.dark, // Default to dark theme
+          routerConfig: AppRouter.router,
+        ),
       ),
     );
   }
