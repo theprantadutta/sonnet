@@ -3,8 +3,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter_animate/flutter_animate.dart';
+import 'package:go_router/go_router.dart';
+import 'package:share_plus/share_plus.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/constants/app_theme.dart';
+import '../../../../core/models/track_model.dart';
 import '../bloc/player_bloc.dart';
 import '../bloc/player_event.dart';
 import '../bloc/player_state.dart';
@@ -53,7 +56,7 @@ class NowPlayingPage extends StatelessWidget {
                   child: Column(
                     children: [
                       // Header
-                      _Header(deviceName: state.deviceName),
+                      _Header(deviceName: state.deviceName, track: track),
                       const Spacer(),
                       // Album art
                       _AlbumArt(imageUrl: track.imageUrl)
@@ -101,9 +104,10 @@ class NowPlayingPage extends StatelessWidget {
 }
 
 class _Header extends StatelessWidget {
-  const _Header({this.deviceName});
+  const _Header({this.deviceName, required this.track});
 
   final String? deviceName;
+  final Track track;
 
   @override
   Widget build(BuildContext context) {
@@ -142,9 +146,7 @@ class _Header extends StatelessWidget {
           else
             const SizedBox.shrink(),
           IconButton(
-            onPressed: () {
-              // TODO: Show more options
-            },
+            onPressed: () => _showMoreOptions(context),
             icon: const Icon(
               Icons.more_vert,
               color: AppColors.textOnDark,
@@ -152,6 +154,17 @@ class _Header extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+
+  void _showMoreOptions(BuildContext context) {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: AppColors.surfaceDark,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+      ),
+      builder: (context) => _MoreOptionsSheet(track: track),
     );
   }
 }
@@ -404,6 +417,147 @@ class _PlaybackControls extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+class _MoreOptionsSheet extends StatelessWidget {
+  const _MoreOptionsSheet({required this.track});
+
+  final Track track;
+
+  @override
+  Widget build(BuildContext context) {
+    return SafeArea(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          // Track info header
+          Padding(
+            padding: const EdgeInsets.all(AppTheme.spacingMd),
+            child: Row(
+              children: [
+                // Album art
+                Container(
+                  width: 48,
+                  height: 48,
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(AppTheme.radiusSmall),
+                    color: AppColors.backgroundDark,
+                    image: track.imageUrl != null
+                        ? DecorationImage(
+                            image: CachedNetworkImageProvider(track.imageUrl!),
+                            fit: BoxFit.cover,
+                          )
+                        : null,
+                  ),
+                  child: track.imageUrl == null
+                      ? const Icon(
+                          Icons.music_note,
+                          color: AppColors.textOnDarkSecondary,
+                        )
+                      : null,
+                ),
+                const SizedBox(width: AppTheme.spacingSm),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        track.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTheme.titleSmall.copyWith(
+                          color: AppColors.textOnDark,
+                        ),
+                      ),
+                      Text(
+                        track.artistName,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTheme.bodySmall.copyWith(
+                          color: AppColors.textOnDarkSecondary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const Divider(color: AppColors.dividerDark, height: 1),
+          // Options
+          _OptionTile(
+            icon: Icons.playlist_add,
+            label: 'Add to playlist',
+            onTap: () {
+              Navigator.pop(context);
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(content: Text('Add to playlist coming soon')),
+              );
+            },
+          ),
+          if (track.artists.isNotEmpty)
+            _OptionTile(
+              icon: Icons.person,
+              label: 'Go to artist',
+              onTap: () {
+                Navigator.pop(context);
+                Navigator.of(context).pop(); // Close now playing
+                context.push('/artist/${track.artists.first.id}');
+              },
+            ),
+          _OptionTile(
+            icon: Icons.album,
+            label: 'Go to album',
+            onTap: () {
+              Navigator.pop(context);
+              Navigator.of(context).pop(); // Close now playing
+              context.push('/album/${track.album.id}');
+            },
+          ),
+          _OptionTile(
+            icon: Icons.share,
+            label: 'Share',
+            onTap: () {
+              Navigator.pop(context);
+              _shareTrack();
+            },
+          ),
+          const SizedBox(height: AppTheme.spacingMd),
+        ],
+      ),
+    );
+  }
+
+  void _shareTrack() {
+    final spotifyUrl = 'https://open.spotify.com/track/${track.id}';
+    Share.share(
+      'Check out "${track.name}" by ${track.artistName} on Spotify!\n$spotifyUrl',
+    );
+  }
+}
+
+class _OptionTile extends StatelessWidget {
+  const _OptionTile({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return ListTile(
+      leading: Icon(icon, color: AppColors.textOnDark),
+      title: Text(
+        label,
+        style: AppTheme.bodyLarge.copyWith(color: AppColors.textOnDark),
+      ),
+      onTap: onTap,
     );
   }
 }
