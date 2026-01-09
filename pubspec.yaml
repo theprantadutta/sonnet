@@ -54,6 +54,7 @@ dependencies:
   intl: ^0.20.2
   url_launcher: ^6.3.1
   palette_generator: ^0.3.3+4
+  crypto: ^3.0.6
 
   # Icons
   iconsax: ^0.0.8
