@@ -1,155 +1,284 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/constants/app_strings.dart';
 import '../../../../core/constants/app_theme.dart';
+import '../../../../core/widgets/shimmer_loading.dart';
+import '../../../auth/presentation/bloc/auth_bloc.dart';
+import '../../../player/presentation/bloc/player_bloc.dart';
+import '../../../player/presentation/bloc/player_event.dart';
+import '../bloc/home_bloc.dart';
+import '../widgets/greeting_header.dart';
+import '../widgets/section_header.dart';
+import '../widgets/horizontal_track_list.dart';
+import '../widgets/playlist_grid.dart';
 
 /// Home page showing personalized content.
-class HomePage extends StatelessWidget {
+class HomePage extends StatefulWidget {
   const HomePage({super.key});
 
-  String _getGreeting() {
-    final hour = DateTime.now().hour;
-    if (hour < 12) {
-      return AppStrings.goodMorning;
-    } else if (hour < 18) {
-      return AppStrings.goodAfternoon;
-    } else {
-      return AppStrings.goodEvening;
-    }
+  @override
+  State<HomePage> createState() => _HomePageState();
+}
+
+class _HomePageState extends State<HomePage> {
+  @override
+  void initState() {
+    super.initState();
+    // Load home data when page is first shown
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final homeBloc = context.read<HomeBloc?>();
+      if (homeBloc != null && homeBloc.state.status == HomeStatus.initial) {
+        homeBloc.add(const HomeLoadRequested());
+      }
+    });
   }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: SafeArea(
+        child: RefreshIndicator(
+          onRefresh: () async {
+            context.read<HomeBloc?>()?.add(const HomeRefreshRequested());
+            // Wait a bit for the refresh to complete
+            await Future.delayed(const Duration(milliseconds: 500));
+          },
+          color: AppColors.primary,
+          child: CustomScrollView(
+            slivers: [
+              // Header
+              SliverToBoxAdapter(
+                child: BlocBuilder<AuthBloc, AuthState>(
+                  builder: (context, authState) {
+                    return GreetingHeader(
+                      userName: authState.user?.displayName,
+                    );
+                  },
+                ),
+              ),
+              // Content
+              BlocBuilder<HomeBloc, HomeState>(
+                builder: (context, state) {
+                  if (state.status == HomeStatus.loading &&
+                      state.topTracks.isEmpty) {
+                    return const SliverToBoxAdapter(
+                      child: _LoadingContent(),
+                    );
+                  }
+
+                  if (state.status == HomeStatus.error &&
+                      state.topTracks.isEmpty) {
+                    return SliverToBoxAdapter(
+                      child: _ErrorContent(
+                        message: state.errorMessage,
+                        onRetry: () {
+                          context.read<HomeBloc>().add(const HomeLoadRequested());
+                        },
+                      ),
+                    );
+                  }
+
+                  return SliverList(
+                    delegate: SliverChildListDelegate([
+                      // User playlists grid
+                      if (state.userPlaylists.isNotEmpty) ...[
+                        const SizedBox(height: AppTheme.spacingSm),
+                        PlaylistGrid(
+                          playlists: state.userPlaylists.take(6).toList(),
+                        ),
+                      ],
+                      // Recently played
+                      if (state.recentlyPlayed.isNotEmpty) ...[
+                        const SizedBox(height: AppTheme.spacingLg),
+                        const SectionHeader(title: AppStrings.recentlyPlayed),
+                        HorizontalTrackList(
+                          tracks: state.recentlyPlayed,
+                          onTrackTap: (track) {
+                            context.read<PlayerBloc>().add(PlayerPlayTrack(
+                              track: track,
+                              tracks: state.recentlyPlayed,
+                            ));
+                          },
+                        ),
+                      ],
+                      // Top tracks
+                      if (state.topTracks.isNotEmpty) ...[
+                        const SizedBox(height: AppTheme.spacingMd),
+                        const SectionHeader(title: AppStrings.topTracks),
+                        HorizontalTrackList(
+                          tracks: state.topTracks,
+                          onTrackTap: (track) {
+                            context.read<PlayerBloc>().add(PlayerPlayTrack(
+                              track: track,
+                              tracks: state.topTracks,
+                            ));
+                          },
+                        ),
+                      ],
+                      // Featured playlists
+                      if (state.featuredPlaylists.isNotEmpty) ...[
+                        const SizedBox(height: AppTheme.spacingMd),
+                        const SectionHeader(title: AppStrings.madeForYou),
+                        HorizontalPlaylistList(
+                          playlists: state.featuredPlaylists,
+                          onPlaylistTap: (playlist) {
+                            context.push('/playlist/${playlist.id}');
+                          },
+                        ),
+                      ],
+                      // Empty state
+                      if (state.topTracks.isEmpty &&
+                          state.recentlyPlayed.isEmpty &&
+                          state.featuredPlaylists.isEmpty &&
+                          state.userPlaylists.isEmpty) ...[
+                        const _EmptyContent(),
+                      ],
+                      // Bottom padding
+                      const SizedBox(height: AppTheme.spacingXl),
+                    ]),
+                  );
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _LoadingContent extends StatelessWidget {
+  const _LoadingContent();
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.all(AppTheme.spacingMd),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Playlist grid shimmer
+          GridView.builder(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: 2,
+              mainAxisSpacing: 8,
+              crossAxisSpacing: 8,
+              childAspectRatio: 3,
+            ),
+            itemCount: 6,
+            itemBuilder: (context, index) {
+              return const ShimmerHorizontalCard(height: 56);
+            },
+          ),
+          const SizedBox(height: AppTheme.spacingLg),
+          // Section shimmer
+          const ShimmerText(width: 150, height: 20),
+          const SizedBox(height: AppTheme.spacingMd),
+          SizedBox(
+            height: 200,
+            child: ListView.builder(
+              scrollDirection: Axis.horizontal,
+              itemCount: 5,
+              itemBuilder: (context, index) {
+                return const Padding(
+                  padding: EdgeInsets.only(right: AppTheme.spacingSm),
+                  child: ShimmerArtworkCard(size: 140),
+                );
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ErrorContent extends StatelessWidget {
+  const _ErrorContent({
+    this.message,
+    this.onRetry,
+  });
+
+  final String? message;
+  final VoidCallback? onRetry;
 
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    return Scaffold(
-      body: SafeArea(
-        child: CustomScrollView(
-          slivers: [
-            // Header
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.all(AppTheme.spacingMd),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      _getGreeting(),
-                      style: AppTheme.headingMedium.copyWith(
-                        color: isDark
-                            ? AppColors.textOnDark
-                            : AppColors.textPrimary,
-                      ),
-                    ),
-                    IconButton(
-                      onPressed: () {},
-                      icon: Icon(
-                        Icons.settings_outlined,
-                        color: isDark
-                            ? AppColors.textOnDarkSecondary
-                            : AppColors.textSecondary,
-                      ),
-                    ),
-                  ],
-                ),
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(AppTheme.spacingXl),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(
+              Icons.error_outline,
+              size: 64,
+              color: isDark
+                  ? AppColors.textOnDarkSecondary
+                  : AppColors.textSecondary,
+            ),
+            const SizedBox(height: AppTheme.spacingMd),
+            Text(
+              message ?? AppStrings.errorGeneric,
+              textAlign: TextAlign.center,
+              style: AppTheme.bodyMedium.copyWith(
+                color: isDark
+                    ? AppColors.textOnDarkSecondary
+                    : AppColors.textSecondary,
               ),
             ),
-            // Placeholder content
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.all(AppTheme.spacingMd),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      AppStrings.recentlyPlayed,
-                      style: AppTheme.titleLarge.copyWith(
-                        color: isDark
-                            ? AppColors.textOnDark
-                            : AppColors.textPrimary,
-                      ),
-                    ),
-                    const SizedBox(height: AppTheme.spacingMd),
-                    // Placeholder grid
-                    GridView.builder(
-                      shrinkWrap: true,
-                      physics: const NeverScrollableScrollPhysics(),
-                      gridDelegate:
-                          const SliverGridDelegateWithFixedCrossAxisCount(
-                        crossAxisCount: 2,
-                        mainAxisSpacing: 8,
-                        crossAxisSpacing: 8,
-                        childAspectRatio: 3,
-                      ),
-                      itemCount: 6,
-                      itemBuilder: (context, index) {
-                        return Container(
-                          decoration: BoxDecoration(
-                            color: isDark
-                                ? AppColors.surfaceDark
-                                : AppColors.surfaceLight,
-                            borderRadius:
-                                BorderRadius.circular(AppTheme.radiusSmall),
-                          ),
-                          child: Row(
-                            children: [
-                              Container(
-                                width: 56,
-                                height: 56,
-                                decoration: BoxDecoration(
-                                  color: AppColors.primary.withValues(alpha: 0.2),
-                                  borderRadius: const BorderRadius.only(
-                                    topLeft:
-                                        Radius.circular(AppTheme.radiusSmall),
-                                    bottomLeft:
-                                        Radius.circular(AppTheme.radiusSmall),
-                                  ),
-                                ),
-                                child: const Icon(
-                                  Icons.music_note,
-                                  color: AppColors.primary,
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: Text(
-                                  'Playlist ${index + 1}',
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: AppTheme.titleSmall.copyWith(
-                                    color: isDark
-                                        ? AppColors.textOnDark
-                                        : AppColors.textPrimary,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        );
-                      },
-                    ),
-                    const SizedBox(height: AppTheme.spacingLg),
-                    Text(
-                      AppStrings.topTracks,
-                      style: AppTheme.titleLarge.copyWith(
-                        color: isDark
-                            ? AppColors.textOnDark
-                            : AppColors.textPrimary,
-                      ),
-                    ),
-                    const SizedBox(height: AppTheme.spacingMd),
-                    Center(
-                      child: Text(
-                        'Connect with Spotify to see your top tracks',
-                        style: AppTheme.bodyMedium.copyWith(
-                          color: isDark
-                              ? AppColors.textOnDarkSecondary
-                              : AppColors.textSecondary,
-                        ),
-                      ),
-                    ),
-                  ],
+            const SizedBox(height: AppTheme.spacingMd),
+            if (onRetry != null)
+              TextButton(
+                onPressed: onRetry,
+                child: Text(
+                  AppStrings.retry,
+                  style: AppTheme.titleSmall.copyWith(
+                    color: AppColors.primary,
+                  ),
                 ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _EmptyContent extends StatelessWidget {
+  const _EmptyContent();
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(AppTheme.spacingXl),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(
+              Icons.music_note_outlined,
+              size: 64,
+              color: isDark
+                  ? AppColors.textOnDarkSecondary
+                  : AppColors.textSecondary,
+            ),
+            const SizedBox(height: AppTheme.spacingMd),
+            Text(
+              'Start listening on Spotify to see your personalized content here',
+              textAlign: TextAlign.center,
+              style: AppTheme.bodyMedium.copyWith(
+                color: isDark
+                    ? AppColors.textOnDarkSecondary
+                    : AppColors.textSecondary,
               ),
             ),
           ],
